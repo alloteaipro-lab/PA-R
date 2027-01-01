@@ -1857,7 +1857,7 @@ const WARDROBE_CUTS={
  tailcoat:'M75 128 L60 130 48 148 56 163 68 149 64 179 83 176 100 165 117 176 136 179 132 149 144 163 152 148 140 130 125 128 100 138Z',
  imperial:'M75 127 L59 126 47 140 44 159 57 165 67 149 62 178 82 177 100 184 118 177 138 178 133 149 143 165 156 159 153 140 141 126 125 127 100 137Z'
 };
-function garmentArt(g,u){
+function garmentArt(g,u,fitted=false){
  const [, , ,cut,base,shade,trim,pattern,mark]=g;
  const outline=WARDROBE_CUTS[cut],ink='#'+[1,3,5].map(i=>Math.round(parseInt(shade.slice(i,i+2),16)*.55).toString(16).padStart(2,'0')).join('');
  const light='#'+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*.55+255*.45).toString(16).padStart(2,'0')).join('');
@@ -1891,13 +1891,15 @@ function garmentArt(g,u){
   <pattern id="${u}tex" width="10" height="10" patternUnits="userSpaceOnUse">${patterns[pattern]}</pattern>
   <clipPath id="${u}clip"><path d="${outline}"/></clipPath>
  </defs>`;
- z+=P(outline,`url(#${u}fabric)`)+`<g clip-path="url(#${u}clip)">`;
+ if(!fitted){
+  z+=P(outline,`url(#${u}fabric)`)+`<g clip-path="url(#${u}clip)">`;
  z+=R(40,123,120,62,`url(#${u}tex)`,0).replace('/>',' opacity=".19"/>');
  z+=P('M39 133Q57 137 66 152L62 182H41Z M161 133Q143 137 134 152L138 182H159Z',shade,.48);
  z+=P('M65 172Q100 178 135 172V182H65Z',shade,.55)+L('M66 171Q100 177 134 171',trim,1,.7);
  z+=L('M67 137Q70 146 66 154M133 137Q130 146 134 154',shade,1.5,.9);
  z+=L('M70 137Q73 144 69 150M130 137Q127 144 131 150',light,.8,.8);
  z+='</g>';
+ }
  const zip=()=>L('M100 137V175',ink,2)+L('M100 138V174',trim,.8)+R(98,140,4,5,trim);
  const pocket=(x,y,w=15)=>R(x,y,w,9,shade,2)+L(`M${x+1} ${y+2}h${w-2}`,trim,1)+C(x+w/2,y+4,1.1,trim);
  const belt=()=>P('M64 160Q100 165 136 160L136 166Q100 171 64 166Z',shade)+L('M65 161Q100 166 135 161',trim,1.1)+R(95,162,10,6,trim,1)+R(97,163,6,3,shade);
@@ -1995,18 +1997,100 @@ function garmentArt(g,u){
   z+=L('M66 174l17-3 17-10 17 10 17 3',trim,1.5);
  }
  z+=L('M68 173Q100 181 132 173',trim,.65,.7);
- z+=`<path d="${outline}" fill="none" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>`;
+ if(!fitted)z+=`<path d="${outline}" fill="none" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>`;
  if(cut!=='jersey')z+=`<g transform="translate(121 145) scale(.58)"><path d="${icons[mark]}" fill="${trim}" stroke="${ink}" stroke-width="1.2"/></g>`;
  return z;
 }
+// Each silhouette follows the visible body of that species in the 200 × 200 avatar viewBox.
+// The garment is fitted to the torso, and the original head is painted over it where needed.
+const CLOTH_FITS={
+ flame:[100,145,.76,.55,'M48 140Q67 144 79 143Q100 155 121 143Q133 144 152 140Q148 158 133 169Q120 176 100 175Q81 176 67 169Q52 158 48 140Z'],
+ blob:[100,145,.76,.55,'M45 139Q65 143 79 142Q100 155 121 142Q135 143 155 139Q154 159 135 170Q120 176 100 175Q80 176 65 170Q46 159 45 139Z'],
+ cat:[100,144,.74,.57,'M48 139Q65 143 79 142Q100 154 121 142Q135 143 152 139Q149 160 133 169Q118 176 100 175Q82 176 67 169Q51 160 48 139Z'],
+ robot:[100,145,.72,.53,'M49 139Q65 143 79 143Q100 153 121 143Q135 143 151 139V150Q151 173 130 173H70Q49 173 49 150Z'],
+ ghost:[100,142,.73,.59,'M48 138Q65 142 79 141Q100 153 121 141Q135 142 152 138V166L136 154 118 170 100 155 82 170 64 154 48 166Z'],
+ dragon:[100,145,.75,.54,'M49 139Q65 143 79 143Q100 154 121 143Q135 143 151 139V148Q151 173 125 174H75Q49 173 49 148Z'],
+ fox:[100,130,.65,.77,'M64 127Q57 149 66 164Q76 177 100 177Q124 177 134 164Q143 149 136 127Z'],
+ wolf:[100,130,.66,.77,'M64 127Q57 149 66 164Q76 177 100 177Q124 177 134 164Q143 149 136 127Z'],
+ rabbit:[100,130,.62,.76,'M64 128Q58 149 67 164Q78 177 100 177Q122 177 133 164Q142 149 136 128Z'],
+ panda:[100,130,.66,.77,'M64 127Q57 149 66 164Q76 177 100 177Q124 177 134 164Q143 149 136 127Z'],
+ penguin:[100,141,.67,.62,'M49 132Q49 160 70 169Q100 182 130 169Q151 160 151 132Z'],
+ owl:[100,139,.66,.62,'M52 132Q49 156 65 166Q100 183 135 166Q151 156 148 132Z'],
+ butterfly:[100,104,.24,.78,'M91 105Q85 119 91 143Q94 158 100 168Q106 158 109 143Q115 119 109 105Z'],
+ unicorn:[101,130,.63,.76,'M64 128Q58 149 67 164Q78 177 100 177Q122 177 133 164Q142 149 136 128Z'],
+ turtle:[126,94,.70,.88,'M84 113Q90 88 105 78Q121 67 136 76Q154 84 164 112Q170 129 155 140Q138 150 116 147Q96 143 84 130Z'],
+ jelly:[100,107,.47,.57,'M65 108Q100 119 135 108L140 130Q130 130 123 139Q110 134 100 143Q90 134 77 139Q70 130 60 130Z'],
+ cactus:[100,139,.67,.65,'M58 130V140Q54 174 100 178Q146 174 142 140V130Z'],
+ crystal:[100,137,.65,.68,'M51 130 51 144 73 169 100 181 122 171 147 145 149 130Z'],
+ mushroom:[100,150,.43,.36,'M68 145Q79 150 84 150Q100 164 116 150Q121 150 132 145Q143 166 121 174Q100 183 79 174Q57 166 68 145Z'],
+ alien:[100,128,.57,.74,'M70 124Q63 146 73 161Q84 172 100 174Q116 172 127 161Q137 146 130 124Z']
+};
+const CLOTH_HEADS={
+ fox:'M45 102Q49 77 75 68Q100 58 125 68Q152 77 155 102L166 119 153 120 160 133 145 132Q128 153 100 153Q72 153 55 132L40 133 47 120 34 119Z',
+ wolf:'M45 101 49 85 60 81 61 71 76 68 85 59 100 64 115 59 124 68 139 71 140 81 151 85 155 101 166 117 151 118 160 131 143 130Q126 148 100 150Q74 148 57 130L40 131 49 118 34 117Z',
+ rabbit:'M47 105Q47 74 76 65Q100 57 124 65Q153 74 153 105Q164 124 147 139Q129 154 100 152Q71 154 53 139Q36 124 47 105Z',
+ panda:'M43 106Q43 72 72 63Q100 54 128 63Q157 72 157 106Q164 130 146 143Q126 156 100 153Q74 156 54 143Q36 130 43 106Z',
+ unicorn:'M46 105Q46 78 70 66Q86 57 102 62Q133 60 148 83Q159 100 150 119L146 139Q132 153 101 153Q69 153 54 139Q43 126 46 105Z',
+ turtle:'M36 119Q34 99 48 88Q59 79 75 84Q91 88 98 103Q106 121 94 137Q83 149 62 149Q42 147 36 133Q32 126 36 119Z',
+ alien:'M38 90Q37 62 58 47Q75 34 100 34Q125 34 142 47Q163 62 162 90Q162 114 143 129Q122 147 100 151Q78 147 57 129Q38 114 38 90Z'
+};
+// The shell and bell use curved textiles instead of sleeves.
+function aquaticGarment(g,u,shape){
+ const cloth=u+'cloth',art=garmentArt(g,cloth,true),defs=art.match(/^<defs>[\s\S]*?<\/defs>/)?.[0]||'';
+ const trim=g[5],shade=g[6],cut=g[3],shell=shape==='turtle';
+ const outline=shell?'M94 94Q111 73 130 75Q152 80 164 112Q167 124 157 132Q139 144 115 139Q100 135 89 122Z':
+  'M65 110Q82 120 100 114Q118 120 135 110L140 132Q130 130 122 140Q111 135 100 145Q89 135 78 140Q70 130 60 132Z';
+ const lines=shell?'M96 103Q124 79 146 89M92 116Q128 93 157 104M102 130Q135 110 163 117M116 137Q143 122 158 129':
+  'M66 115Q83 126 100 120Q117 126 134 115M64 127Q80 126 88 136Q100 131 112 136Q120 126 136 127';
+ const technical=['tech','plate','space','flight','plasma','cycling'].includes(cut),wrap=['wrap','samurai','silk','robe','mantle','cape','gown'].includes(cut);
+ const detail=shell?(technical?'M105 84l15 15 24 1 15 19M99 111l23 10 21-9':wrap?'M102 87l43 46M142 80l-31 54':'M107 82Q110 106 100 128M138 78Q141 105 155 132'):
+  (technical?'M75 118l9 14 16 5 16-5 9-14':wrap?'M77 117l39 20m7-20-39 20':'M76 118q24 14 48 0');
+ const bx=shell?132:100,by=shell?106:126;
+ return `${defs}<defs><clipPath id="${u}waterfit"><path d="${outline}"/></clipPath></defs>
+  <g clip-path="url(#${u}waterfit)"><path d="${outline}" fill="url(#${cloth}fabric)"/>
+   <path d="${outline}" fill="url(#${cloth}tex)" opacity=".23"/>
+   <path d="${lines}" fill="none" stroke="${g[4]}" stroke-width="3" opacity=".68"/>
+   <path d="${lines}" fill="none" stroke="${trim}" stroke-width="1.1" opacity=".9"/>
+   <path d="${detail}" fill="none" stroke="${trim}" stroke-width="2.1" stroke-linecap="round"/>
+   <g transform="translate(${bx} ${by})"><path d="M0-6 6 0 0 6-6 0Z" fill="${trim}" stroke="${g[4]}" stroke-width="1.2"/>
+    <circle r="2.2" fill="${g[4]}"/></g>
+  </g><path d="${outline}" fill="none" stroke="${trim}" stroke-width="1.3" stroke-linejoin="round"/>`;
+}
 function wornGarment(id,u,shape){
- const g=wardrobeItem(id);if(!g)return '';
- const fit={butterfly:[100,143,.29,.71],turtle:[119,149,.53,.64],jelly:[100,119,.62,.58],
-  mushroom:[100,154,.48,.83],unicorn:[107,151,.66,.82],cactus:[100,154,.67,.92],
-  crystal:[100,151,.75,.91],alien:[100,151,.81,.92],owl:[100,150,.72,.82],
-  penguin:[100,151,.76,.85],fox:[100,151,.78,.85],wolf:[100,151,.78,.85],
-  rabbit:[100,153,.68,.83],panda:[100,152,.77,.82]}[shape]||[100,154,1,1];
- return `<g transform="translate(${fit[0]} ${fit[1]}) scale(${fit[2]} ${fit[3]}) translate(-100 -154)">${garmentArt(g,u+'cloth')}</g>`;
+ const g=wardrobeItem(id),f=CLOTH_FITS[shape];if(!g||!f)return '';
+ if(shape==='turtle'||shape==='jelly')return aquaticGarment(g,u,shape);
+ const [cx,top,sx,sy,outline]=f;
+ const angle=shape==='turtle'?16:0,anchor=shape==='turtle'?152:128;
+ const cloth=u+'cloth',art=garmentArt(g,cloth,true);
+ return `<defs><clipPath id="${u}fit" clipPathUnits="userSpaceOnUse"><path d="${outline}"/></clipPath></defs>
+  <g clip-path="url(#${u}fit)">
+   <path d="${outline}" fill="url(#${cloth}fabric)"/>
+   <path d="${outline}" fill="url(#${cloth}tex)" opacity=".19"/>
+   <g transform="translate(${cx} ${top}) rotate(${angle}) scale(${sx} ${sy}) translate(-100 -${anchor})">${art}</g>
+  </g>
+  <path d="${outline}" fill="none" stroke="${g[5]}" stroke-width=".85" opacity=".7" stroke-linejoin="round"/>`;
+}
+// Clothed avatars have a separate torso so collars and sleeves sit below the face.
+function dressedAvatar(cfg,u,colors,parts){
+ const {back,species,body,face,badge,hat}=parts,g=wardrobeItem(cfg.wardrobe?.equipped);
+ if(!g||['turtle','jelly'].includes(cfg.shape))return null;
+ const insect=cfg.shape==='butterfly',dy=insect?22:0;
+ const transform=`translate(18 ${dy}) scale(.82)`;
+ const [c1,c2]=colors,ink='#25304a',fabric=`url(#${u})`;
+ const foot=(x)=>`<g><ellipse cx="${x}" cy="171" rx="16" ry="8" fill="${c2}" stroke="${ink}" stroke-width="1.3"/>
+   <ellipse cx="${x-3}" cy="168" rx="9" ry="3" fill="${c1}" opacity=".65"/></g>`;
+ const hand=(x)=>`<g><ellipse cx="${x}" cy="151" rx="8" ry="10" fill="${fabric}" stroke="${ink}" stroke-width="1.2"/>
+   <path d="M${x-3} 153q3 3 6 0" fill="none" stroke="${c2}" stroke-width="1.2" stroke-linecap="round"/></g>`;
+ const torso=`<path d="M79 117Q69 123 70 145L73 159Q81 168 100 168Q119 168 127 159L130 145Q131 123 121 117Z" fill="${fabric}" stroke="${ink}" stroke-width="1.4"/>`;
+ const size=insect?'translate(100 109) scale(.52 .77) translate(-100 -128)':'translate(100 122) scale(.72 .86) translate(-100 -128)';
+ return `${back}${species?.back||''}${insect?'':foot(80)+foot(120)}${torso}${insect?'':hand(65)+hand(135)}
+  <g transform="${transform}">${body}</g>
+  <g transform="${size}">${garmentArt(g,u+'cloth')}</g>
+  <g transform="${transform}">${garmentHeadForeground(cfg.shape,u,species?.body)}${face}${badge}${hat}</g>`;
+}
+function garmentHeadForeground(shape,u,body){
+ const path=CLOTH_HEADS[shape];if(!path||!body)return '';
+ return `<defs><clipPath id="${u}head" clipPathUnits="userSpaceOnUse"><path d="${path}"/></clipPath></defs><g clip-path="url(#${u}head)">${body}</g>`;
 }
 function captureWardrobeLook(){
  return {clothing:ava.wardrobe.equipped,shape:ava.shape,color:ava.color,colorOverride:ava.colorOverride,
@@ -2428,8 +2512,10 @@ function avatarSVG(cfg,mood,stage,still){
  const zzz=mood==='sleep'&&!still?[0,.8,1.6].map((d,i)=>`<text class="a-zzz" x="${140+i*13}" y="${76-i*13}" font-size="${16+i*4}" font-weight="800" fill="#9d7bff" style="animation-delay:${d}s">z</text>`).join(''):'';
  const motion=rewardAt(cfg.bonus?.motion),motionClass=motion&&motion.kind==='motion'?' ev-motion-'+(motion.lv%4):'';
  const face=species?`<g transform="translate(${species.fx} ${species.fy}) scale(${species.fs}) translate(-100 -114)">${cheeks}${eyes}${mouth}</g>${species.front}`:`${cheeks}${eyes}${mouth}`;
+ const dressed=dressedAvatar(cfg,u,[c1,c2],{back,species,body,face,badge,hat});
+ const figure=dressed??`${back}${species?.back||''}${body}${wornGarment(cfg.wardrobe?.equipped,u,cfg.shape)}${wardrobeItem(cfg.wardrobe?.equipped)?garmentHeadForeground(cfg.shape,u,species?.body):''}${face}${badge}${hat}`;
  return `<svg class="ava sp-shape-${cfg.shape}${still?' ava-still':''}${motionClass}" style="--ev-speed:${2.4+((motion?.lv||0)%7)*.23}s" viewBox="0 0 200 200" aria-hidden="true"><defs>
-  <linearGradient id="${u}ev" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient><radialGradient id="${u}g"><stop offset=".4" stop-color="${c1}" stop-opacity=".75"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/></radialGradient>${species?.defs||''}</defs>${aura}<ellipse cx="100" cy="182" rx="52" ry="8" fill="#0004"/><g class="a-body">${back}${species?.back||''}${body}${wornGarment(cfg.wardrobe?.equipped,u,cfg.shape)}${face}${badge}${hat}</g>${pet}${zzz}</svg>`;
+  <linearGradient id="${u}ev" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset=".5" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient><radialGradient id="${u}g"><stop offset=".4" stop-color="${c1}" stop-opacity=".75"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/></radialGradient>${species?.defs||''}</defs>${aura}<ellipse cx="100" cy="182" rx="52" ry="8" fill="#0004"/><g class="a-body">${figure}</g>${pet}${zzz}</svg>`;
 }
 const drawAva=(el,mood=moodNow())=>{
  clearTimeout(el._moodTimer);
