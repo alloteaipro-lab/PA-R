@@ -1560,7 +1560,7 @@ const AVA={
   ['fox','Foks',1,0],['wolf','Lupus',1,0],['rabbit','Bunny',1,0],['panda','Panda',1,0],['penguin','Pinqvin',1,0],['owl','Bayquş',1,0],
   ['butterfly','Kəpənək',1,0],['unicorn','Unicorn',1,0],['turtle','Tısbağa',1,0],['jelly','Meduza',1,0],['cactus','Kaktus',1,0],
   ['crystal','Kristal Ruh',1,0],['mushroom','Göbələk Ruh',1,0],['alien','Kosmik Yadplanetli',1,0]]],
- color:['Renk',[['ember','Kor',1,0,['#ffd35c','#ff5f3d']],['mint','Nane',1,0,['#d6ff8f','#2fc99a']],['ocean','Okyanus',2,0,['#8ff0ff','#3f6fff']],['berry','Böğürtlen',3,0,['#ffa6d0','#c23bd4']],['violet','Ametist',5,0,['#d3bdff','#6b42e8']],['night','Gece',7,3,['#7d86c9','#1c1f4a']],['gold','Altın',10,7,['#fff6b0','#e89a12']]]],
+ color:['Renk',[['original','Orijinal',1,0],['ember','Kor',1,0,['#ffd35c','#ff5f3d']],['mint','Nane',1,0,['#d6ff8f','#2fc99a']],['ocean','Okyanus',2,0,['#8ff0ff','#3f6fff']],['berry','Böğürtlen',3,0,['#ffa6d0','#c23bd4']],['violet','Ametist',5,0,['#d3bdff','#6b42e8']],['night','Gece',7,3,['#7d86c9','#1c1f4a']],['gold','Altın',10,7,['#fff6b0','#e89a12']]]],
  eyes:['Göz',[['round','Parlak',1,0],['happy','Neşeli',2,0],['star','Yıldız',4,0],['cool','Gözlük',5,0],['heart','Kalp',8,0]]],
  hat:['Aksesuar',[['none','Yok',1,0],['santa','Noel şapkası',1,0],['bow','Fiyonk',2,0],['cap','Kep',3,0],['head','Kulaklık',4,0],['wizard','Büyücü',6,0],['halo','Hale',8,3],['crown','Taç',10,7]]],
  aura:['Aura',[['none','Yok',1,0],['glow','Işıltı',2,0],['orbit','Yörünge',3,2],['stars','Yıldız tozu',5,3],['rainbow','Gökkuşağı',8,5]]],
@@ -1720,7 +1720,7 @@ function bonusLayers(cfg,u){
  return {back,front};
 }
 
-const emptyAva=()=>({name:'Pofi',xp:0,xpVersion:2,shape:'flame',color:'ember',colorOverride:false,eyes:'round',hat:'none',aura:'none',pet:'none',bg:'dusk',form:'auto',bonus:emptyBonuses()});
+const emptyAva=()=>({name:'Pofi',xp:0,xpVersion:2,shape:'flame',color:'ember',colorOverride:false,ownedColors:[],eyes:'round',hat:'none',aura:'none',pet:'none',bg:'dusk',form:'auto',bonus:emptyBonuses()});
 const savedAva=load('pairAvatar');
 let ava={...emptyAva(),...savedAva},avaTab='evolution',avaUid=0;
 if(savedAva&&savedAva.xpVersion!==2){
@@ -1745,6 +1745,21 @@ const isAvatarNight=(date=new Date())=>date.getHours()<avatarDayStart||date.getH
 const moodNow=()=>isAvatarNight()?'sleep':stats.lastDay===dayKey()?'happy':'wait';
 const itemOf=(k,id)=>AVA[k][1].find(o=>o[0]===id);
 const unlocked=o=>levelInfo().lv>=o[2]&&Math.max(stats.bestStreak||0,stats.streak||0)>=o[3];
+// Keep earned colors even when the equipped color or daily stats change.
+const colorOwned=o=>o[0]==='original'||ava.ownedColors.includes(o[0])||unlocked(o);
+function rememberAvatarColors(){
+ const colors=AVA.color[1].filter(o=>o[0]!=='original').map(o=>o[0]);
+ const owned=new Set(Array.isArray(ava.ownedColors)?ava.ownedColors.filter(c=>colors.includes(c)):[]);
+ if(savedAva&&colors.includes(savedAva.color))owned.add(savedAva.color);
+ for(const o of AVA.color[1])if(o[0]!=='original'&&unlocked(o))owned.add(o[0]);
+ const next=[...owned];
+ if(JSON.stringify(next)!==JSON.stringify(ava.ownedColors)){ava.ownedColors=next;saveAva()}
+}
+function equipAvatarColor(id){
+ if(id!=='original')ava.color=id;
+ ava.colorOverride=id!=='original';ava.bonus.palette=null;
+}
+rememberAvatarColors();
 
 /* Original vector artwork for the avatar species. All coordinates use the 200 × 200 scene. */
 const SPECIES={
@@ -2113,6 +2128,7 @@ function renderSpeciesGrid(){
 }
 
 function renderAvatar(){
+ rememberAvatarColors();
  const {lv,xp,need}=levelInfo(),st=STAGES[equippedStage()],mood=moodNow();
  drawAva($('#avaMini'));
  $('#avaMiniName').textContent=ava.name;
@@ -2147,11 +2163,12 @@ function renderAvatar(){
  if(avaTab==='rewards'){renderRewards();return}
  if(avaTab==='shape'){renderSpeciesGrid();return}
  $('#avaGrid').innerHTML=AVA[avaTab][1].filter(o=>avaTab!=='hat'||o[0]!=='santa'||window.alloteSeason.available()).map((o,i)=>{
-  const open=unlocked(o),on=ava[avaTab]===o[0]&&(avaTab!=='color'||(ava.colorOverride&&!ava.bonus.palette));
+  const open=avaTab==='color'?colorOwned(o):unlocked(o);
+  const on=avaTab==='color'?(o[0]==='original'?!ava.colorOverride&&!ava.bonus.palette:ava.color===o[0]&&ava.colorOverride&&!ava.bonus.palette):ava[avaTab]===o[0];
   const need=[o[2]>1?'Sv. '+o[2]:'',o[3]?'Seri '+o[3]:''].filter(Boolean).join(' + ');
   const pv=avaTab==='bg'&&LIVE[o[0]]?`<span class="pv live-pv" style="background:linear-gradient(145deg,${o[4][0]},${o[4][1]},${o[4][0]})"></span>`
    :avaTab==='bg'?`<span class="pv" style="border-radius:14px;background:linear-gradient(145deg,${o[4][0]},${o[4][1]})"></span>`
-   :`<span class="pv">${avatarSVG({...ava,[avaTab]:o[0],...(avaTab==='color'?{colorOverride:true,bonus:{...ava.bonus,palette:null}}:{})},'happy',equippedStage(),true)}</span>`;
+   :`<span class="pv">${avatarSVG({...ava,[avaTab]:o[0],...(avaTab==='color'?{colorOverride:o[0]!=='original',bonus:{...ava.bonus,palette:null}}:{})},'happy',equippedStage(),true)}</span>`;
   return `<button class="opt ${on?'on':''} ${open?'':'lock'}" style="animation-delay:${i*35}ms" data-opt="${o[0]}" aria-pressed="${on}">${pv}<strong>${o[1]}</strong><small>${on?'✓ Seçili':open?'Seç':'🔒 '+need}</small></button>`;
  }).join('');
 }
@@ -2304,9 +2321,9 @@ $('#avaGrid').onclick=e=>{
   $('#avaGrid').querySelector(`[data-species-filter="${speciesFilter}"]`)?.focus({preventScroll:true});return;
  }
  const b=e.target.closest('[data-opt]');if(!b)return;const o=itemOf(avaTab,b.dataset.opt);
- if(!unlocked(o)){toast(`Kilitli: ${o[2]>1?'seviye '+o[2]:''}${o[3]?' · '+o[3]+' günlük seri':''}`);sfx('miss');return}
- ava[avaTab]=o[0];
- if(avaTab==='color'){ava.colorOverride=true;ava.bonus.palette=null}
+ if(!(avaTab==='color'?colorOwned(o):unlocked(o))){toast(`Kilitli: ${o[2]>1?'seviye '+o[2]:''}${o[3]?' · '+o[3]+' günlük seri':''}`);sfx('miss');return}
+ if(avaTab==='color')equipAvatarColor(o[0]);
+ else ava[avaTab]=o[0];
  saveAva();renderAvatar();act($('#avaBig'),'spin');emote($('#avaBig'),['✨'],5);sfx('flip');
  $(`[data-opt="${o[0]}"]`).focus({preventScroll:true});
 };
